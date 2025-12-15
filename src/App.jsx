@@ -1,7 +1,35 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
-import { LayoutDashboard, Droplets, Activity, Map as MapIcon, Filter, AlertCircle, CheckCircle2, XCircle, Info, Home } from 'lucide-react';
+import { 
+  LayoutDashboard, 
+  Droplets, 
+  Activity, 
+  Map as MapIcon, 
+  Filter, 
+  AlertCircle, 
+  CheckCircle2, 
+  XCircle, 
+  Info, 
+  Home, 
+  Factory, 
+  Building2, 
+  Wrench, 
+  ArrowUpDown, 
+  Menu,
+  BarChart3
+} from 'lucide-react';
+import { Chart, registerables } from 'chart.js';
 
-// --- CONSTANTS & COORDINATES ---
+// Register Chart.js components globally once
+Chart.register(...registerables);
+
+/**
+ * ==============================================================================
+ * MODULE: DASHBOARD A (INFRASTRUCTURE - ORIGINAL App.jsx)
+ * Focus: IPAL & IPLT Monitoring, Maps, Filtering
+ * ==============================================================================
+ */
+
+// --- DASHBOARD A CONSTANTS & COORDINATES ---
 
 const CITY_COORDS = {
     // --- SUMATRA (154) ---
@@ -55,7 +83,7 @@ const CITY_COORDS = {
     "Tapanuli Selatan": [1.5000, 99.2500],
     "Tapanuli Tengah": [1.9167, 98.7500],
     "Tapanuli Utara": [2.0167, 99.0000],
-    "Toba": [2.3333, 99.0667], // Formerly Toba Samosir
+    "Toba": [2.3333, 99.0667],
     "Kota Binjai": [3.6000, 98.4853],
     "Kota Gunungsitoli": [1.2833, 97.6333],
     "Kota Medan": [3.5952, 98.6722],
@@ -592,179 +620,184 @@ const CITY_COORDS = {
     "Kota Sorong": [-0.8761, 131.2558]
 };
 
-// --- UPDATED CONFIGURATION ---
-
-// 1. Replace with your actual Spreadsheet ID
-const GOOGLE_SHEET_ID = '1CFMj0fmiuKtHm8DGS_7zLRkaMbCL33GfkjsK-R9s9gE';
-
-// 2. Replace these numbers with the actual "gid" from your browser URL for each tab
-const SHEET_GIDS = {
-  IPAL: '1038073652', // <--- REPLACE THIS with the IPAL gid
-  IPLT: '1156541656'        // <--- REPLACE THIS with the IPLT gid
+const PROVINCE_CENTERS = {
+    "Aceh": [4.6951, 96.7494],
+    "Sumatera Utara": [2.1154, 99.5451],
+    "Sumatera Barat": [-0.7399, 100.8000],
+    "Riau": [0.2933, 101.7068],
+    "Jambi": [-1.6101, 103.6131],
+    "Sumatera Selatan": [-3.3194, 104.9144],
+    "Bengkulu": [-3.5778, 102.3464],
+    "Lampung": [-4.5586, 105.4068],
+    "Kepulauan Bangka Belitung": [-2.7411, 106.4406],
+    "Kepulauan Riau": [3.9456, 108.1428],
+    "DKI Jakarta": [-6.2088, 106.8456],
+    "Jawa Barat": [-6.9175, 107.6191],
+    "Jawa Tengah": [-7.1510, 110.1403],
+    "DI Yogyakarta": [-7.7956, 110.3695],
+    "Jawa Timur": [-7.5361, 112.2384],
+    "Banten": [-6.4058, 106.0640],
+    "Bali": [-8.3405, 115.0920],
+    "Nusa Tenggara Barat": [-8.6529, 117.3616],
+    "Nusa Tenggara Timur": [-8.6574, 121.0794],
+    "Kalimantan Barat": [-0.2787, 111.4753],
+    "Kalimantan Tengah": [-1.6815, 113.3824],
+    "Kalimantan Selatan": [-3.0926, 115.2838],
+    "Kalimantan Timur": [0.5387, 116.4194],
+    "Kalimantan Utara": [3.0731, 116.0414],
+    "Sulawesi Utara": [0.6247, 123.9750],
+    "Sulawesi Tengah": [-1.4300, 121.4456],
+    "Sulawesi Selatan": [-3.6687, 119.9740],
+    "Sulawesi Tenggara": [-4.1449, 122.1746],
+    "Gorontalo": [0.6999, 122.4467],
+    "Sulawesi Barat": [-2.8441, 119.2321],
+    "Maluku": [-3.2385, 130.1453],
+    "Maluku Utara": [1.5709, 127.8087],
+    "Papua": [-4.2699, 138.0804],
+    "Papua Barat": [-1.3361, 133.1747]
 };
 
-// Robust fetch that uses GID instead of sheet name
+const INFRA_CONFIG = {
+    GOOGLE_SHEET_ID: '1CFMj0fmiuKtHm8DGS_7zLRkaMbCL33GfkjsK-R9s9gE',
+    SHEET_GIDS: {
+        IPAL: '1038073652',
+        IPLT: '1156541656'
+    }
+};
+
+// --- DASHBOARD A HELPERS ---
+
 const fetchSheetCSV = async (gid) => {
-  const tryUrls = [
-    // Standard export URL using gid
-    `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/export?format=csv&gid=${encodeURIComponent(gid)}`,
-    // GVIZ URL using gid
-    `https://docs.google.com/spreadsheets/d/${GOOGLE_SHEET_ID}/gviz/tq?tqx=out:csv&gid=${encodeURIComponent(gid)}`
-  ];
+    const tryUrls = [
+        `https://docs.google.com/spreadsheets/d/${INFRA_CONFIG.GOOGLE_SHEET_ID}/export?format=csv&gid=${encodeURIComponent(gid)}`,
+        `https://docs.google.com/spreadsheets/d/${INFRA_CONFIG.GOOGLE_SHEET_ID}/gviz/tq?tqx=out:csv&gid=${encodeURIComponent(gid)}`
+    ];
 
-  let lastErr = null;
-  for (const url of tryUrls) {
-    try {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Failed to fetch gid ${gid}: ${res.status}`);
-      let text = await res.text();
-
-      // Remove common gviz prefix like ")]}'\n" and strip BOM
-      text = text.replace(/^\)\]\}'\s*\n/, '');
-      if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
-
-      return text;
-    } catch (e) {
-      lastErr = e;
-      console.warn('fetchSheetCSV attempt failed for url', url, e.message);
-    }
-  }
-  throw lastErr || new Error(`Unable to fetch sheet GID: ${gid}`);
-};
-
-// Helper to load both sheets and return parsed rows
-const loadSheets = async () => {
-  const [ipalCsv, ipltCsv] = await Promise.all([
-    fetchSheetCSV(SHEET_GIDS.IPAL),
-    fetchSheetCSV(SHEET_GIDS.IPLT)
-  ]);
-  
-  // Debug: Check if we are still getting duplicates
-  console.log("IPAL CSV Header:", ipalCsv.split('\n')[0]);
-  console.log("IPLT CSV Header:", ipltCsv.split('\n')[0]);
-
-  const ipalData = parseCSV(ipalCsv, 'IPAL');
-  const ipltData = parseCSV(ipltCsv, 'IPLT');
-  return { ipalData, ipltData };
-};
-
-// If you want to keep an embedded fallback copy of data, set SAMPLE_DATA_FALLBACK to true and provide CSVs below
-const SAMPLE_DATA_FALLBACK = false;
-
-// --- Utils & Helpers ---
-
-// Robust CSV parser that supports quoted fields and builds a header->index map
-const parseCSV = (csvText, type) => {
-  if (!csvText || !csvText.trim()) return [];
-
-  const parseLine = (line) => {
-    const result = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && i + 1 < line.length && line[i + 1] === '"') {
-          cur += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
+    let lastErr = null;
+    for (const url of tryUrls) {
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`Failed to fetch gid ${gid}: ${res.status}`);
+            let text = await res.text();
+            text = text.replace(/^\)\]\}'\s*\n/, '');
+            if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+            return text;
+        } catch (e) {
+            lastErr = e;
+            console.warn('fetchSheetCSV attempt failed for url', url, e.message);
         }
-      } else if (ch === ',' && !inQuotes) {
-        result.push(cur);
-        cur = '';
-      } else {
-        cur += ch;
-      }
     }
-    result.push(cur);
-    return result;
-  };
-
-  const lines = csvText.split(/\r?\n/);
-  // Trim leading/trailing empty lines
-  while (lines.length && lines[0].trim() === '') lines.shift();
-  while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
-  if (lines.length === 0) return [];
-
-  // Attempt to find header row: first non-empty line
-  let headerLine = 0;
-  while (headerLine < lines.length && lines[headerLine].trim() === '') headerLine++;
-  if (headerLine >= lines.length) return [];
-
-  const rawHeaders = parseLine(lines[headerLine]).map(h => (h || '').trim());
-  const headersNorm = rawHeaders.map(h => (h || '').toLowerCase().replace(/\s+/g, '_'));
-
-  const headerIndex = (needle) => {
-    const n = needle.toLowerCase();
-    for (let i = 0; i < headersNorm.length; i++) {
-      if (headersNorm[i].includes(n)) return i;
-    }
-    return -1;
-  };
-
-  const idxNo = headerIndex('no');
-  const idxCity = headerIndex('kabupaten') >= 0 ? headerIndex('kabupaten') : headerIndex('kota');
-  const idxProv = headerIndex('provinsi');
-  const idxName = headerIndex('infrastruktur') >= 0 ? headerIndex('infrastruktur') : headerIndex('nama');
-  const idxYear = headerIndex('tahun');
-  const idxCapacity = headerIndex('kapasitas_desain') >= 0 ? headerIndex('kapasitas_desain') : headerIndex('kapasitas');
-  const idxUsed = headerIndex('kapasitas_terpakai') >= 0 ? headerIndex('kapasitas_terpakai') : headerIndex('kapasitas_terpakai');
-  const idxIdle = headerIndex('idle') >= 0 ? headerIndex('idle') : headerIndex('idle_capacity');
-  const idxSr = headerIndex('sr') >= 0 ? headerIndex('sr') : headerIndex('sambungan_rumah');
-  const idxKk = headerIndex('kk') >= 0 ? headerIndex('kk') : headerIndex('kepala_keluarga');
-  const idxStatus = headerIndex('keberfungsian') >= 0 ? headerIndex('keberfungsian') : headerIndex('status');
-
-  const cleanNumber = (val) => {
-    if (val === undefined || val === null) return 0;
-    let cleaned = String(val).trim();
-    if (cleaned === '' || cleaned === '-' || cleaned.toUpperCase() === 'O') return 0;
-    cleaned = cleaned.replace(/\./g, '').replace(/,/g, '.').replace(/\s/g, '');
-    const num = parseFloat(cleaned);
-    return isNaN(num) ? 0 : num;
-  };
-
-  const data = [];
-  for (let i = headerLine + 1; i < lines.length; i++) {
-    const row = parseLine(lines[i]);
-    if (!row || row.length === 0) continue;
-    if (row.every(c => (c || '').trim() === '')) continue;
-
-    const item = {};
-    const rawNo = idxNo >= 0 ? (row[idxNo] || '').trim() : String(i);
-    item.id = `${type}-${rawNo || i}`;
-    item.type = type;
-    item.city = idxCity >= 0 ? (row[idxCity] || '').trim() : (row[1] || '').trim();
-    item.province = idxProv >= 0 ? (row[idxProv] || '').trim() : (row[2] || '').trim();
-    item.name = idxName >= 0 ? (row[idxName] || '').trim() : (row[3] || '').trim();
-    item.year = idxYear >= 0 ? (row[idxYear] || '').trim() : '-';
-
-    item.capacity = idxCapacity >= 0 ? cleanNumber(row[idxCapacity]) : 0;
-    item.used = idxUsed >= 0 ? cleanNumber(row[idxUsed]) : 0;
-    item.idle = idxIdle >= 0 ? cleanNumber(row[idxIdle]) : 0;
-
-    if (type === 'IPAL') {
-      item.sr = idxSr >= 0 ? cleanNumber(row[idxSr]) : 0;
-    } else {
-      item.kk = idxKk >= 0 ? cleanNumber(row[idxKk]) : 0;
-    }
-
-    const rawStatus = idxStatus >= 0 ? (row[idxStatus] || '') : '';
-    const statusText = String(rawStatus || '').trim();
-    item.status = statusText;
-    const sLower = statusText.toLowerCase();
-    item.isFunctioning = !(sLower.includes('tidak') || sLower.includes('tidak fungsi') || sLower.includes('tidak berfungsi') || sLower.includes('tidak_fungsi'));
-
-    item._raw = row;
-    item.coords = getCoordinates(item.city, item.province, item.id);
-
-    data.push(item);
-  }
-
-  return data;
+    throw lastErr || new Error(`Unable to fetch sheet GID: ${gid}`);
 };
 
-// Coordinate retrieval with fallback
+const parseInfraCSV = (csvText, type) => {
+    if (!csvText || !csvText.trim()) return [];
+
+    const parseLine = (line) => {
+        const result = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+                if (inQuotes && i + 1 < line.length && line[i + 1] === '"') {
+                    cur += '"';
+                    i++;
+                } else {
+                    inQuotes = !inQuotes;
+                }
+            } else if (ch === ',' && !inQuotes) {
+                result.push(cur);
+                cur = '';
+            } else {
+                cur += ch;
+            }
+        }
+        result.push(cur);
+        return result;
+    };
+
+    const lines = csvText.split(/\r?\n/);
+    while (lines.length && lines[0].trim() === '') lines.shift();
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+    if (lines.length === 0) return [];
+
+    let headerLine = 0;
+    while (headerLine < lines.length && lines[headerLine].trim() === '') headerLine++;
+    if (headerLine >= lines.length) return [];
+
+    const rawHeaders = parseLine(lines[headerLine]).map(h => (h || '').trim());
+    const headersNorm = rawHeaders.map(h => (h || '').toLowerCase().replace(/\s+/g, '_'));
+
+    const headerIndex = (needle) => {
+        const n = needle.toLowerCase();
+        for (let i = 0; i < headersNorm.length; i++) {
+            if (headersNorm[i].includes(n)) return i;
+        }
+        return -1;
+    };
+
+    const idxNo = headerIndex('no');
+    const idxCity = headerIndex('kabupaten') >= 0 ? headerIndex('kabupaten') : headerIndex('kota');
+    const idxProv = headerIndex('provinsi');
+    const idxName = headerIndex('infrastruktur') >= 0 ? headerIndex('infrastruktur') : headerIndex('nama');
+    const idxYear = headerIndex('tahun');
+    const idxCapacity = headerIndex('kapasitas_desain') >= 0 ? headerIndex('kapasitas_desain') : headerIndex('kapasitas');
+    const idxUsed = headerIndex('kapasitas_terpakai') >= 0 ? headerIndex('kapasitas_terpakai') : headerIndex('kapasitas_terpakai');
+    const idxIdle = headerIndex('idle') >= 0 ? headerIndex('idle') : headerIndex('idle_capacity');
+    const idxSr = headerIndex('sr') >= 0 ? headerIndex('sr') : headerIndex('sambungan_rumah');
+    const idxKk = headerIndex('kk') >= 0 ? headerIndex('kk') : headerIndex('kepala_keluarga');
+    const idxStatus = headerIndex('keberfungsian') >= 0 ? headerIndex('keberfungsian') : headerIndex('status');
+
+    const cleanNumber = (val) => {
+        if (val === undefined || val === null) return 0;
+        let cleaned = String(val).trim();
+        if (cleaned === '' || cleaned === '-' || cleaned.toUpperCase() === 'O') return 0;
+        cleaned = cleaned.replace(/\./g, '').replace(/,/g, '.').replace(/\s/g, '');
+        const num = parseFloat(cleaned);
+        return isNaN(num) ? 0 : num;
+    };
+
+    const data = [];
+    for (let i = headerLine + 1; i < lines.length; i++) {
+        const row = parseLine(lines[i]);
+        if (!row || row.length === 0) continue;
+        if (row.every(c => (c || '').trim() === '')) continue;
+
+        const item = {};
+        const rawNo = idxNo >= 0 ? (row[idxNo] || '').trim() : String(i);
+        item.id = `${type}-${rawNo || i}`;
+        item.type = type;
+        item.city = idxCity >= 0 ? (row[idxCity] || '').trim() : (row[1] || '').trim();
+        item.province = idxProv >= 0 ? (row[idxProv] || '').trim() : (row[2] || '').trim();
+        item.name = idxName >= 0 ? (row[idxName] || '').trim() : (row[3] || '').trim();
+        item.year = idxYear >= 0 ? (row[idxYear] || '').trim() : '-';
+
+        item.capacity = idxCapacity >= 0 ? cleanNumber(row[idxCapacity]) : 0;
+        item.used = idxUsed >= 0 ? cleanNumber(row[idxUsed]) : 0;
+        item.idle = idxIdle >= 0 ? cleanNumber(row[idxIdle]) : 0;
+
+        if (type === 'IPAL') {
+            item.sr = idxSr >= 0 ? cleanNumber(row[idxSr]) : 0;
+        } else {
+            item.kk = idxKk >= 0 ? cleanNumber(row[idxKk]) : 0;
+        }
+
+        const rawStatus = idxStatus >= 0 ? (row[idxStatus] || '') : '';
+        const statusText = String(rawStatus || '').trim();
+        item.status = statusText;
+        const sLower = statusText.toLowerCase();
+        item.isFunctioning = !(sLower.includes('tidak') || sLower.includes('tidak fungsi') || sLower.includes('tidak berfungsi') || sLower.includes('tidak_fungsi'));
+
+        item._raw = row;
+        item.coords = getCoordinates(item.city, item.province, item.id);
+
+        data.push(item);
+    }
+
+    return data;
+};
+
 const getCoordinates = (city, province, id) => {
     if (CITY_COORDS[city]) return CITY_COORDS[city];
     const base = PROVINCE_CENTERS[province] || [-2.5, 118.0];
@@ -784,9 +817,9 @@ const formatNumber = (num) => {
     return new Intl.NumberFormat('id-ID').format(num);
 };
 
-// --- Components ---
+// --- DASHBOARD A SUB-COMPONENTS ---
 
-const SummaryCard = ({ title, value, subtext, icon: Icon, colorClass }) => (
+const InfraSummaryCard = ({ title, value, subtext, icon: Icon, colorClass }) => (
     <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-100 flex items-start space-x-4">
         <div className={`p-3 rounded-lg ${colorClass}`}>
             <Icon size={24} className="text-white" />
@@ -799,128 +832,49 @@ const SummaryCard = ({ title, value, subtext, icon: Icon, colorClass }) => (
     </div>
 );
 
-// --- Main App ---
+// --- DASHBOARD A COMPONENT ---
 
-export default function App() {
-    const [filterType, setFilterType] = useState('ALL'); // ALL, IPLT, IPAL
-    const [filterStatus, setFilterStatus] = useState('ALL'); // ALL, FUNGSI, TIDAK_FUNGSI
+const DashboardInfrastructure = () => {
+    const [filterType, setFilterType] = useState('ALL');
+    const [filterStatus, setFilterStatus] = useState('ALL');
     const [filterProv, setFilterProv] = useState('ALL');
     const [filterCity, setFilterCity] = useState('ALL');
-    // Live data state (fetched from Google Sheets)
     const [rawData, setRawData] = useState([]);
     const [loadingData, setLoadingData] = useState(false);
-    const [lastLoadedAt, setLastLoadedAt] = useState(null);
+
+    const mapContainerRef = useRef(null);
+    const mapInstanceRef = useRef(null);
+    const markersLayerRef = useRef(null);
+    const [leafletLoaded, setLeafletLoaded] = useState(false);
 
     useEffect(() => {
         let mounted = true;
         const load = async () => {
-            if (!GOOGLE_SHEET_ID || GOOGLE_SHEET_ID === 'REPLACE_WITH_YOUR_SHEET_ID') {
-                if (SAMPLE_DATA_FALLBACK) {
-                    try {
-                        const ipalData = parseCSV(IPAL_CSV, 'IPAL');
-                        const ipltData = parseCSV(IPLT_CSV, 'IPLT');
-                        if (!mounted) return;
-                        setRawData([...ipalData, ...ipltData].map(item => ({
-                            ...item,
-                            coords: getCoordinates(item.city, item.province, item.id)
-                        })));
-                        setLastLoadedAt(Date.now());
-                    } catch (e) {
-                        console.error('Fallback parse error', e);
-                    }
-                } else {
-                    console.warn('GOOGLE_SHEET_ID not configured. Set GOOGLE_SHEET_ID to enable live fetching.');
-                }
-                return;
-            }
-
             try {
                 setLoadingData(true);
-                const { ipalData, ipltData } = await loadSheets();
+                const [ipalCsv, ipltCsv] = await Promise.all([
+                    fetchSheetCSV(INFRA_CONFIG.SHEET_GIDS.IPAL),
+                    fetchSheetCSV(INFRA_CONFIG.SHEET_GIDS.IPLT)
+                ]);
+
+                const ipalData = parseInfraCSV(ipalCsv, 'IPAL');
+                const ipltData = parseInfraCSV(ipltCsv, 'IPLT');
+                
                 if (!mounted) return;
-                setRawData([...ipalData, ...ipltData].map(item => ({
-                    ...item,
-                    coords: getCoordinates(item.city, item.province, item.id)
-                })));
-                setLastLoadedAt(Date.now());
+                setRawData([...ipalData, ...ipltData]);
             } catch (err) {
-                console.error('Error loading sheets', err);
+                console.error('Error loading infra sheets', err);
             } finally {
                 if (mounted) setLoadingData(false);
             }
         };
 
         load();
-        const intervalId = setInterval(load, 120000); // Poll every 2 minutes
+        const intervalId = setInterval(load, 120000);
         return () => { mounted = false; clearInterval(intervalId); };
     }, []);
 
-    // Derived Data for Dropdowns
-    const provinces = useMemo(() => [...new Set(rawData.map(d => d.province).filter(Boolean))].sort(), [rawData]);
-    const cities = useMemo(() => {
-        let filtered = rawData;
-        if (filterProv !== 'ALL') {
-            filtered = filtered.filter(d => d.province === filterProv);
-        }
-        return [...new Set(filtered.map(d => d.city).filter(Boolean))].sort();
-    }, [rawData, filterProv]);
-
-    // Filter Logic
-    const filteredData = useMemo(() => {
-        return rawData.filter(item => {
-            const typeMatch = filterType === 'ALL' || item.type === filterType;
-            const statusMatch = filterStatus === 'ALL' 
-                ? true 
-                : filterStatus === 'FUNGSI' ? item.isFunctioning : !item.isFunctioning;
-            const provMatch = filterProv === 'ALL' || item.province === filterProv;
-            const cityMatch = filterCity === 'ALL' || item.city === filterCity;
-            
-            return typeMatch && statusMatch && provMatch && cityMatch;
-        });
-    }, [rawData, filterType, filterStatus, filterProv, filterCity]);
-
-    // Statistics Calculation
-    const stats = useMemo(() => {
-        const s = {
-            iplt: { count: 0, func: 0, notFunc: 0, cap: 0, capFunc: 0, capNotFunc: 0, kk: 0, idle: 0, idleKk: 0 },
-            ipal: { count: 0, func: 0, notFunc: 0, cap: 0, capFunc: 0, capNotFunc: 0, sr: 0, idle: 0, idleSr: 0 },
-        };
-
-        filteredData.forEach(d => {
-            const cat = d.type === 'IPLT' ? s.iplt : s.ipal;
-            cat.count++;
-            cat.cap += (d.capacity || 0);
-
-            if (d.isFunctioning) {
-                cat.func++;
-                cat.capFunc += (d.capacity || 0);
-            } else {
-                cat.notFunc++;
-                cat.capNotFunc += (d.capacity || 0);
-            }
-            
-            cat.idle += (d.idle || 0);
-            
-            if (d.type === 'IPLT') {
-                cat.kk += (d.kk || 0);
-                const idleRatio = d.capacity > 0 ? (d.idle / d.capacity) : 0;
-                cat.idleKk += (d.kk || 0) * idleRatio;
-            } else {
-                cat.sr += (d.sr || 0);
-                const idleRatio = d.capacity > 0 ? (d.idle / d.capacity) : 0;
-                cat.idleSr += (d.sr || 0) * idleRatio;
-            }
-        });
-        return s;
-    }, [filteredData]);
-
-    // Map logic
-    const mapContainerRef = useRef(null);
-    const mapInstanceRef = useRef(null);
-    const markersLayerRef = useRef(null);
-    const [leafletLoaded, setLeafletLoaded] = useState(false);
-
-    // Load Leaflet
+    // Leaflet Loader
     useEffect(() => {
         if (window.L && window.L.map) {
             setLeafletLoaded(true);
@@ -941,24 +895,77 @@ export default function App() {
             }
         };
         document.body.appendChild(script);
-        
+
         return () => {
             if (document.head.contains(link)) document.head.removeChild(link);
             if (document.body.contains(script)) document.body.removeChild(script);
         };
     }, []);
 
-    // Initialize/Update Map
+    const provinces = useMemo(() => [...new Set(rawData.map(d => d.province).filter(Boolean))].sort(), [rawData]);
+    const cities = useMemo(() => {
+        let filtered = rawData;
+        if (filterProv !== 'ALL') {
+            filtered = filtered.filter(d => d.province === filterProv);
+        }
+        return [...new Set(filtered.map(d => d.city).filter(Boolean))].sort();
+    }, [rawData, filterProv]);
+
+    const filteredData = useMemo(() => {
+        return rawData.filter(item => {
+            const typeMatch = filterType === 'ALL' || item.type === filterType;
+            const statusMatch = filterStatus === 'ALL'
+                ? true
+                : filterStatus === 'FUNGSI' ? item.isFunctioning : !item.isFunctioning;
+            const provMatch = filterProv === 'ALL' || item.province === filterProv;
+            const cityMatch = filterCity === 'ALL' || item.city === filterCity;
+
+            return typeMatch && statusMatch && provMatch && cityMatch;
+        });
+    }, [rawData, filterType, filterStatus, filterProv, filterCity]);
+
+    const stats = useMemo(() => {
+        const s = {
+            iplt: { count: 0, func: 0, notFunc: 0, cap: 0, capFunc: 0, capNotFunc: 0, kk: 0, idle: 0, idleKk: 0 },
+            ipal: { count: 0, func: 0, notFunc: 0, cap: 0, capFunc: 0, capNotFunc: 0, sr: 0, idle: 0, idleSr: 0 },
+        };
+
+        filteredData.forEach(d => {
+            const cat = d.type === 'IPLT' ? s.iplt : s.ipal;
+            cat.count++;
+            cat.cap += (d.capacity || 0);
+
+            if (d.isFunctioning) {
+                cat.func++;
+                cat.capFunc += (d.capacity || 0);
+            } else {
+                cat.notFunc++;
+                cat.capNotFunc += (d.capacity || 0);
+            }
+
+            cat.idle += (d.idle || 0);
+
+            if (d.type === 'IPLT') {
+                cat.kk += (d.kk || 0);
+                const idleRatio = d.capacity > 0 ? (d.idle / d.capacity) : 0;
+                cat.idleKk += (d.kk || 0) * idleRatio;
+            } else {
+                cat.sr += (d.sr || 0);
+                const idleRatio = d.capacity > 0 ? (d.idle / d.capacity) : 0;
+                cat.idleSr += (d.sr || 0) * idleRatio;
+            }
+        });
+        return s;
+    }, [filteredData]);
+
     useEffect(() => {
         if (!leafletLoaded || !mapContainerRef.current) return;
 
         if (!mapInstanceRef.current && window.L && window.L.map) {
             mapInstanceRef.current = window.L.map(mapContainerRef.current).setView([-2.5, 118.0], 5);
-            
             window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors'
+                attribution: '&copy; OpenStreetMap contributors'
             }).addTo(mapInstanceRef.current);
-
             markersLayerRef.current = window.L.layerGroup().addTo(mapInstanceRef.current);
         }
 
@@ -966,22 +973,16 @@ export default function App() {
 
         const layerGroup = markersLayerRef.current;
         layerGroup.clearLayers();
-
         const bounds = [];
 
         filteredData.forEach(item => {
             const color = item.isFunctioning ? '#22c55e' : '#ef4444';
             const radius = item.type === 'IPAL' ? 8 : 5;
-
             const marker = window.L.circleMarker(item.coords, {
-                color: color,
-                fillColor: color,
-                fillOpacity: 0.6,
-                weight: 1,
-                radius: radius
+                color: color, fillColor: color, fillOpacity: 0.6, weight: 1, radius: radius
             });
 
-            const popupContent = `
+            marker.bindPopup(`
                 <div style="font-family: sans-serif; padding: 4px;">
                     <span style="font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 4px; color: white; margin-bottom: 4px; display: inline-block; background-color: ${item.isFunctioning ? '#22c55e' : '#ef4444'};">
                         ${item.isFunctioning ? 'BERFUNGSI' : 'TIDAK BERFUNGSI'}
@@ -992,12 +993,9 @@ export default function App() {
                         <div><span style="color: #94a3b8; display: block;">Tipe</span><span style="font-weight: 600;">${item.type}</span></div>
                         <div><span style="color: #94a3b8; display: block;">Tahun</span><span style="font-weight: 600;">${item.year}</span></div>
                         <div><span style="color: #94a3b8; display: block;">Kapasitas</span><span style="font-weight: 600;">${formatNumber(item.capacity)} m³</span></div>
-                        <div><span style="color: #94a3b8; display: block;">Idle</span><span style="font-weight: 600; color: #d97706;">${formatNumber(item.idle)} m³</span></div>
                     </div>
                 </div>
-            `;
-
-            marker.bindPopup(popupContent);
+            `);
             marker.addTo(layerGroup);
             bounds.push(item.coords);
         });
@@ -1007,261 +1005,875 @@ export default function App() {
         } else {
             mapInstanceRef.current.setView([-2.5, 118.0], 5);
         }
-
     }, [leafletLoaded, filteredData]);
 
     return (
-        <div className="bg-slate-50 min-h-screen font-sans text-slate-900 pb-10">
-            {/* Header */}
-            <header className="bg-blue-900 text-white p-6 shadow-lg">
-                <div className="container mx-auto flex flex-col md:flex-row justify-between items-center">
-                    <div className="flex items-center space-x-3 mb-4 md:mb-0">
-                        <LayoutDashboard size={32} className="text-blue-300" />
-                        <div>
-                            <h1 className="text-2xl font-bold">Dashboard Sanitasi Nasional</h1>
-                            <p className="text-blue-200 text-sm">Monitoring Status IPAL & IPLT</p>
+        <div className="space-y-8 animate-in fade-in duration-500">
+            {/* Header for Dashboard A */}
+            <div className="bg-white p-6 rounded-xl shadow-sm border-l-4 border-blue-900 flex justify-between items-center">
+                 <div>
+                    <h2 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <LayoutDashboard className="text-blue-600"/>
+                        Dashboard Infrastruktur Nasional
+                    </h2>
+                    <p className="text-sm text-slate-500">Monitoring Status Operasional IPAL & IPLT</p>
+                 </div>
+                 {loadingData && <span className="text-xs font-medium text-blue-600 animate-pulse">Memperbarui Data...</span>}
+            </div>
+
+            {/* Controls */}
+            <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
+                <div className="flex flex-col md:flex-row gap-6 items-end">
+                    <div className="flex-1 w-full">
+                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe Infrastruktur</label>
+                        <div className="flex bg-slate-100 p-1 rounded-lg">
+                            {['ALL', 'IPLT', 'IPAL'].map(type => (
+                                <button
+                                    key={type}
+                                    onClick={() => setFilterType(type)}
+                                    className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${filterType === type ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                >
+                                    {type === 'ALL' ? 'Semua' : type}
+                                </button>
+                            ))}
                         </div>
                     </div>
-                </div>
-            </header>
-
-            <div className="container mx-auto px-4 mt-8 space-y-8">
-                {/* Controls & Filters */}
-                <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200">
-                    <div className="flex flex-col md:flex-row gap-6 items-end">
-                        {/* Type Slicer */}
-                        <div className="flex-1 w-full">
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Tipe Infrastruktur</label>
-                            <div className="flex bg-slate-100 p-1 rounded-lg">
-                                {['ALL', 'IPLT', 'IPAL'].map(type => (
-                                    <button 
-                                        key={type}
-                                        onClick={() => setFilterType(type)}
-                                        className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${filterType === type ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                                    >
-                                        {type === 'ALL' ? 'Semua' : type}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Status Slicer */}
-                        <div className="flex-1 w-full">
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Status Operasional</label>
-                            <div className="flex bg-slate-100 p-1 rounded-lg">
-                                {[
-                                    { k: 'ALL', l: 'Semua' },
-                                    { k: 'FUNGSI', l: 'Berfungsi' },
-                                    { k: 'TIDAK_FUNGSI', l: 'Tidak Berfungsi' }
-                                ].map(status => (
-                                    <button 
-                                        key={status.k}
-                                        onClick={() => setFilterStatus(status.k)}
-                                        className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${filterStatus === status.k ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                                    >
-                                        {status.l}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
-                        {/* Dropdowns */}
-                        <div className="flex-1 w-full">
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Provinsi</label>
-                            <select 
-                                className="w-full p-2.5 bg-white border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block"
-                                value={filterProv}
-                                onChange={(e) => {
-                                    setFilterProv(e.target.value);
-                                    setFilterCity('ALL');
-                                }}
-                            >
-                                <option value="ALL">Semua Provinsi</option>
-                                {provinces.map(p => <option key={p} value={p}>{p}</option>)}
-                            </select>
-                        </div>
-                        <div className="flex-1 w-full">
-                            <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kabupaten/Kota</label>
-                            <select 
-                                className="w-full p-2.5 bg-white border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block"
-                                value={filterCity}
-                                onChange={(e) => setFilterCity(e.target.value)}
-                            >
-                                <option value="ALL">Semua Kota/Kab</option>
-                                {cities.map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
+                    <div className="flex-1 w-full">
+                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Status Operasional</label>
+                        <div className="flex bg-slate-100 p-1 rounded-lg">
+                            {[
+                                { k: 'ALL', l: 'Semua' },
+                                { k: 'FUNGSI', l: 'Berfungsi' },
+                                { k: 'TIDAK_FUNGSI', l: 'Tidak Berfungsi' }
+                            ].map(status => (
+                                <button
+                                    key={status.k}
+                                    onClick={() => setFilterStatus(status.k)}
+                                    className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${filterStatus === status.k ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                                >
+                                    {status.l}
+                                </button>
+                            ))}
                         </div>
                     </div>
-                </div>
-
-                {/* Summary Cards */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* IPLT Section */}
-                    <div className="space-y-4">
-                        <div className="flex items-center space-x-2 pb-2 border-b border-indigo-100">
-                            <h3 className="text-lg font-bold text-indigo-900">Statistik IPLT (Lumpur Tinja)</h3>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <SummaryCard 
-                                title="Total Unit IPLT" 
-                                value={stats.iplt.count} 
-                                subtext={`${stats.iplt.func} Berfungsi / ${stats.iplt.notFunc} Tidak`}
-                                icon={Droplets}
-                                colorClass="bg-indigo-500"
-                            />
-                            <SummaryCard 
-                                title="Total Kapasitas" 
-                                value={`${formatNumber(Math.round(stats.iplt.cap))} m³/hari`} 
-                                subtext={`Fungsi: ${formatNumber(Math.round(stats.iplt.capFunc))} | Tidak: ${formatNumber(Math.round(stats.iplt.capNotFunc))}`}
-                                icon={Activity}
-                                colorClass="bg-indigo-400"
-                            />
-                            <SummaryCard 
-                                title="Idle Capacity" 
-                                value={`${formatNumber(Math.round(stats.iplt.idle))} m³/hari`} 
-                                subtext={`Potensi: ${formatNumber(Math.round(stats.iplt.idleKk))} KK`}
-                                icon={AlertCircle}
-                                colorClass="bg-amber-500"
-                            />
-                             <SummaryCard 
-                                title="Cakupan Layanan" 
-                                value={`${formatNumber(Math.round(stats.iplt.kk))} KK`} 
-                                subtext="Kepala Keluarga Terlayani"
-                                icon={Home}
-                                colorClass="bg-indigo-300"
-                            />
-                        </div>
+                    <div className="flex-1 w-full">
+                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Provinsi</label>
+                        <select
+                            className="w-full p-2.5 bg-white border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block"
+                            value={filterProv}
+                            onChange={(e) => {
+                                setFilterProv(e.target.value);
+                                setFilterCity('ALL');
+                            }}
+                        >
+                            <option value="ALL">Semua Provinsi</option>
+                            {provinces.map(p => <option key={p} value={p}>{p}</option>)}
+                        </select>
                     </div>
-
-                    {/* IPAL Section */}
-                    <div className="space-y-4">
-                        <div className="flex items-center space-x-2 pb-2 border-b border-teal-100">
-                            <h3 className="text-lg font-bold text-teal-900">Statistik IPALD (Air Limbah)</h3>
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <SummaryCard 
-                                title="Total Unit IPALD" 
-                                value={stats.ipal.count} 
-                                subtext={`${stats.ipal.func} Berfungsi / ${stats.ipal.notFunc} Tidak`}
-                                icon={Droplets}
-                                colorClass="bg-teal-600"
-                            />
-                            <SummaryCard 
-                                title="Total Kapasitas" 
-                                value={`${formatNumber(Math.round(stats.ipal.cap))} m³/hari`} 
-                                subtext={`Fungsi: ${formatNumber(Math.round(stats.ipal.capFunc))} | Tidak: ${formatNumber(Math.round(stats.ipal.capNotFunc))}`}
-                                icon={Activity}
-                                colorClass="bg-teal-500"
-                            />
-                            <SummaryCard 
-                                title="Idle Capacity" 
-                                value={`${formatNumber(Math.round(stats.ipal.idle))} m³/hari`} 
-                                subtext={`Potensi: ${formatNumber(Math.round(stats.ipal.idleSr))} SR`}
-                                icon={AlertCircle}
-                                colorClass="bg-amber-600"
-                            />
-                            <SummaryCard 
-                                title="Cakupan Layanan" 
-                                value={`${formatNumber(Math.round(stats.ipal.sr))} SR`} 
-                                subtext="Sambungan Rumah Terlayani"
-                                icon={Home}
-                                colorClass="bg-teal-400"
-                            />
-                        </div>
-                    </div>
-                </div>
-
-                {/* Map Section */}
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                        <h2 className="font-bold text-slate-700 flex items-center">
-                            <MapIcon className="mr-2 text-blue-600" size={20} />
-                            Peta Persebaran Fasilitas
-                        </h2>
-                        <div className="flex space-x-4 text-xs font-semibold">
-                            <span className="flex items-center"><span className="w-3 h-3 rounded-full bg-green-500 mr-1"></span> Berfungsi</span>
-                            <span className="flex items-center"><span className="w-3 h-3 rounded-full bg-red-500 mr-1"></span> Tidak Berfungsi</span>
-                        </div>
-                    </div>
-                    <div className="h-[500px] w-full relative z-0" ref={mapContainerRef}>
-                        {/* Leaflet map will be injected here via ref */}
-                    </div>
-                </div>
-
-                {/* Table Section */}
-                <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-                    <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-                        <h2 className="font-bold text-slate-700 flex items-center">
-                            <Filter className="mr-2 text-blue-600" size={20} />
-                            Data Tabular
-                        </h2>
-                        <span className="text-xs text-slate-400">Menampilkan {filteredData.length} data</span>
-                    </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left text-slate-600">
-                            <thead className="text-xs text-slate-700 uppercase bg-slate-100">
-                                <tr>
-                                    <th className="px-6 py-3">Tipe</th>
-                                    <th className="px-6 py-3">Infrastruktur</th>
-                                    <th className="px-6 py-3">Lokasi</th>
-                                    <th className="px-6 py-3 text-center">Status</th>
-                                    <th className="px-6 py-3 text-right">Kapasitas (m³)</th>
-                                    <th className="px-6 py-3 text-right">Idle (m³)</th>
-                                    <th className="px-6 py-3 text-right">Layanan ({filterType === 'IPAL' ? 'SR' : filterType === 'IPLT' ? 'KK' : 'Unit'})</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {filteredData.slice(0, 50).map((item) => (
-                                    <tr key={item.id} className="bg-white border-b hover:bg-slate-50">
-                                        <td className="px-6 py-4 font-medium">
-                                            <span className={`px-2 py-1 rounded text-xs font-bold ${item.type === 'IPAL' ? 'bg-teal-100 text-teal-800' : 'bg-indigo-100 text-indigo-800'}`}>
-                                                {item.type}
-                                            </span>
-                                        </td>
-                                        <td className="px-6 py-4 font-medium text-slate-900">{item.name}</td>
-                                        <td className="px-6 py-4">
-                                            <div className="flex flex-col">
-                                                <span>{item.city}</span>
-                                                <span className="text-xs text-slate-400">{item.province}</span>
-                                            </div>
-                                        </td>
-                                        <td className="px-6 py-4 text-center">
-                                            {item.isFunctioning ? (
-                                                <span className="flex items-center justify-center text-green-600 text-xs font-bold">
-                                                    <CheckCircle2 size={16} className="mr-1" /> Berfungsi
-                                                </span>
-                                            ) : (
-                                                <span className="flex items-center justify-center text-red-600 text-xs font-bold">
-                                                    <XCircle size={16} className="mr-1" /> Tidak
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="px-6 py-4 text-right font-mono">{formatNumber(item.capacity)}</td>
-                                        <td className="px-6 py-4 text-right font-mono text-amber-600">{formatNumber(item.idle)}</td>
-                                        <td className="px-6 py-4 text-right font-mono">
-                                            {formatNumber(item.type === 'IPAL' ? item.sr : item.kk)} <span className="text-[10px] text-slate-400">{item.type === 'IPAL' ? 'SR' : 'KK'}</span>
-                                        </td>
-                                    </tr>
-                                ))}
-                                {filteredData.length > 50 && (
-                                    <tr>
-                                        <td colSpan="7" className="text-center py-4 text-slate-400 italic">
-                                            ... dan {filteredData.length - 50} data lainnya
-                                        </td>
-                                    </tr>
-                                )}
-                                {filteredData.length === 0 && (
-                                    <tr>
-                                        <td colSpan="7" className="text-center py-8 text-slate-400">
-                                            Tidak ada data yang cocok dengan filter yang dipilih.
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
+                    <div className="flex-1 w-full">
+                        <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">Kabupaten/Kota</label>
+                        <select
+                            className="w-full p-2.5 bg-white border border-slate-300 text-slate-700 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block"
+                            value={filterCity}
+                            onChange={(e) => setFilterCity(e.target.value)}
+                        >
+                            <option value="ALL">Semua Kota/Kab</option>
+                            {cities.map(c => <option key={c} value={c}>{c}</option>)}
+                        </select>
                     </div>
                 </div>
             </div>
+
+            {/* Stats Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-4">
+                    <div className="flex items-center space-x-2 pb-2 border-b border-indigo-100">
+                        <h3 className="text-lg font-bold text-indigo-900">Statistik IPLT (Lumpur Tinja)</h3>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <InfraSummaryCard title="Total Unit IPLT" value={stats.iplt.count} subtext={`${stats.iplt.func} Berfungsi / ${stats.iplt.notFunc} Tidak`} icon={Droplets} colorClass="bg-indigo-500" />
+                        <InfraSummaryCard title="Total Kapasitas" value={`${formatNumber(Math.round(stats.iplt.cap))} m³`} subtext={`Fungsi: ${formatNumber(Math.round(stats.iplt.capFunc))}`} icon={Activity} colorClass="bg-indigo-400" />
+                        <InfraSummaryCard title="Idle Capacity" value={`${formatNumber(Math.round(stats.iplt.idle))} m³`} subtext={`Potensi: ${formatNumber(Math.round(stats.iplt.idleKk))} KK`} icon={AlertCircle} colorClass="bg-amber-500" />
+                        <InfraSummaryCard title="Cakupan Layanan" value={`${formatNumber(Math.round(stats.iplt.kk))} KK`} subtext="Kepala Keluarga Terlayani" icon={Home} colorClass="bg-indigo-300" />
+                    </div>
+                </div>
+                <div className="space-y-4">
+                    <div className="flex items-center space-x-2 pb-2 border-b border-teal-100">
+                        <h3 className="text-lg font-bold text-teal-900">Statistik IPALD (Air Limbah)</h3>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <InfraSummaryCard title="Total Unit IPALD" value={stats.ipal.count} subtext={`${stats.ipal.func} Berfungsi / ${stats.ipal.notFunc} Tidak`} icon={Droplets} colorClass="bg-teal-600" />
+                        <InfraSummaryCard title="Total Kapasitas" value={`${formatNumber(Math.round(stats.ipal.cap))} m³`} subtext={`Fungsi: ${formatNumber(Math.round(stats.ipal.capFunc))}`} icon={Activity} colorClass="bg-teal-500" />
+                        <InfraSummaryCard title="Idle Capacity" value={`${formatNumber(Math.round(stats.ipal.idle))} m³`} subtext={`Potensi: ${formatNumber(Math.round(stats.ipal.idleSr))} SR`} icon={AlertCircle} colorClass="bg-amber-600" />
+                        <InfraSummaryCard title="Cakupan Layanan" value={`${formatNumber(Math.round(stats.ipal.sr))} SR`} subtext="Sambungan Rumah Terlayani" icon={Home} colorClass="bg-teal-400" />
+                    </div>
+                </div>
+            </div>
+
+            {/* Map */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                    <h2 className="font-bold text-slate-700 flex items-center">
+                        <MapIcon className="mr-2 text-blue-600" size={20} />
+                        Peta Persebaran Fasilitas
+                    </h2>
+                    <div className="flex space-x-4 text-xs font-semibold">
+                        <span className="flex items-center"><span className="w-3 h-3 rounded-full bg-green-500 mr-1"></span> Berfungsi</span>
+                        <span className="flex items-center"><span className="w-3 h-3 rounded-full bg-red-500 mr-1"></span> Tidak Berfungsi</span>
+                    </div>
+                </div>
+                <div className="h-[500px] w-full relative z-0" ref={mapContainerRef}></div>
+            </div>
+
+            {/* Table */}
+            <div className="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                    <h2 className="font-bold text-slate-700 flex items-center">
+                        <Filter className="mr-2 text-blue-600" size={20} />
+                        Data Tabular
+                    </h2>
+                    <span className="text-xs text-slate-400">Menampilkan {filteredData.length} data</span>
+                </div>
+                <div className="overflow-x-auto">
+                    <table className="w-full text-sm text-left text-slate-600">
+                        <thead className="text-xs text-slate-700 uppercase bg-slate-100">
+                            <tr>
+                                <th className="px-6 py-3">Tipe</th>
+                                <th className="px-6 py-3">Infrastruktur</th>
+                                <th className="px-6 py-3">Lokasi</th>
+                                <th className="px-6 py-3 text-center">Status</th>
+                                <th className="px-6 py-3 text-right">Kapasitas (m³)</th>
+                                <th className="px-6 py-3 text-right">Idle (m³)</th>
+                                <th className="px-6 py-3 text-right">Layanan</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {filteredData.slice(0, 50).map((item) => (
+                                <tr key={item.id} className="bg-white border-b hover:bg-slate-50">
+                                    <td className="px-6 py-4 font-medium">
+                                        <span className={`px-2 py-1 rounded text-xs font-bold ${item.type === 'IPAL' ? 'bg-teal-100 text-teal-800' : 'bg-indigo-100 text-indigo-800'}`}>
+                                            {item.type}
+                                        </span>
+                                    </td>
+                                    <td className="px-6 py-4 font-medium text-slate-900">{item.name}</td>
+                                    <td className="px-6 py-4">
+                                        <div className="flex flex-col">
+                                            <span>{item.city}</span>
+                                            <span className="text-xs text-slate-400">{item.province}</span>
+                                        </div>
+                                    </td>
+                                    <td className="px-6 py-4 text-center">
+                                        {item.isFunctioning ? (
+                                            <span className="flex items-center justify-center text-green-600 text-xs font-bold">
+                                                <CheckCircle2 size={16} className="mr-1" /> Berfungsi
+                                            </span>
+                                        ) : (
+                                            <span className="flex items-center justify-center text-red-600 text-xs font-bold">
+                                                <XCircle size={16} className="mr-1" /> Tidak
+                                            </span>
+                                        )}
+                                    </td>
+                                    <td className="px-6 py-4 text-right font-mono">{formatNumber(item.capacity)}</td>
+                                    <td className="px-6 py-4 text-right font-mono text-amber-600">{formatNumber(item.idle)}</td>
+                                    <td className="px-6 py-4 text-right font-mono">
+                                        {formatNumber(item.type === 'IPAL' ? item.sr : item.kk)} <span className="text-[10px] text-slate-400">{item.type === 'IPAL' ? 'SR' : 'KK'}</span>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+/**
+ * ==============================================================================
+ * MODULE: DASHBOARD B (ACCESS - ORIGINAL Akses dashboard.jsx)
+ * Focus: Access KPIs (Layak, Aman, BABS), Charts, Regional Comparison
+ * ==============================================================================
+ */
+
+// --- DASHBOARD B CONSTANTS ---
+
+const ACCESS_CONFIG = {
+    useLiveSheet: true,
+    spreadsheetId: '1CFMj0fmiuKtHm8DGS_7zLRkaMbCL33GfkjsK-R9s9gE',
+    tabs: {
+        provinsi: '1880935298',
+        kabkot: '256189122',
+        iplt: '1156541656',
+        ipal: '1038073652'
+    }
+};
+
+// --- DASHBOARD B HELPERS ---
+
+const parseAccessIndoNumber = (str) => {
+    if (!str) return 0;
+    if (typeof str === 'number') return str;
+    let clean = str.toString().replace(/%/g, '').replace(/"/g, '').trim();
+    if (clean.includes('.') && clean.includes(',')) {
+        clean = clean.replace(/\./g, '').replace(',', '.');
+    } else if (clean.includes(',')) {
+        clean = clean.replace(',', '.');
+    }
+    const num = parseFloat(clean);
+    return isNaN(num) ? 0 : num;
+};
+
+const parseAccessCSVLine = (text) => {
+    const result = [];
+    let cell = '';
+    let inQuotes = false;
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+        if (char === '"') { inQuotes = !inQuotes; }
+        else if (char === ',' && !inQuotes) { result.push(cell); cell = ''; }
+        else { cell += char; }
+    }
+    result.push(cell);
+    return result;
+};
+
+const parseAccessSheetData = (csvText, type) => {
+    const lines = csvText.split('\n').filter(line => line.trim() !== '');
+    const headers = parseAccessCSVLine(lines[0].trim());
+    const data = [];
+    const findCol = (keyword) => headers.findIndex(h => h.toLowerCase().includes(keyword.toLowerCase()));
+
+    for (let i = 1; i < lines.length; i++) {
+        const row = parseAccessCSVLine(lines[i].trim());
+        if (row.length < 2) continue;
+
+        if (type === 'prov') {
+            const provName = row[findCol('provinsi')];
+            if (provName) {
+                data.push({
+                    province: provName.replace(/"/g, '').trim(),
+                    history: [
+                        { year: 2022, layak: parseAccessIndoNumber(row[findCol('layak 2022')]), aman: parseAccessIndoNumber(row[findCol('aman 2022')]), babs: parseAccessIndoNumber(row[findCol('babs 2022')]) },
+                        { year: 2023, layak: parseAccessIndoNumber(row[findCol('layak 2023')]), aman: parseAccessIndoNumber(row[findCol('aman 2023')]), babs: parseAccessIndoNumber(row[findCol('babs 2023')]) },
+                        { year: 2024, layak: parseAccessIndoNumber(row[findCol('layak 2024')]), aman: parseAccessIndoNumber(row[findCol('aman 2024')]), babs: parseAccessIndoNumber(row[findCol('babs 2024')]) }
+                    ],
+                    targets: {
+                        aman_2026: parseAccessIndoNumber(row[findCol('aman target 2026')]),
+                        aman_2029: parseAccessIndoNumber(row[findCol('aman target 2029')]),
+                        babs_2026: parseAccessIndoNumber(row[findCol('babs target 2026')]) || parseAccessIndoNumber(row[findCol('babs target 2025')]),
+                        babs_2029: parseAccessIndoNumber(row[findCol('babs target 2029')])
+                    }
+                });
+            }
+        } else if (type === 'kabkot') {
+            const provName = row[findCol('prov')];
+            const kabName = row[findCol('kabkot')];
+            if (provName && kabName) {
+                data.push({
+                    province: provName.replace(/"/g, '').trim(),
+                    name: kabName.replace(/"/g, '').trim(),
+                    babs: parseAccessIndoNumber(row[findCol('babs')]),
+                    aman: parseAccessIndoNumber(row[findCol('aman')]),
+                    layak: parseAccessIndoNumber(row[findCol('layak')])
+                });
+            }
+        } else if (type === 'infra') {
+            const provIdx = findCol('provinsi');
+            const kabIdx = findCol('kabupaten/kota');
+            const statusIdx = findCol('status keberfungsian');
+            const infraNameIdx = findCol('infrastruktur');
+            const serahTerimaIdx = findCol('status serah terima');
+            const yearIdx = Math.max(findCol('tahun pembangunan'), findCol('tahun'));
+
+            if (provIdx !== -1 && kabIdx !== -1) {
+                const statusVal = row[statusIdx] ? row[statusIdx].toLowerCase().replace(/"/g, '').trim() : '';
+                data.push({
+                    province: row[provIdx].replace(/"/g, '').trim(),
+                    name: row[kabIdx].replace(/"/g, '').trim(),
+                    infraName: infraNameIdx !== -1 ? row[infraNameIdx].replace(/"/g, '').trim() : 'Unit',
+                    isFunctional: !(statusVal.includes('tidak') || statusVal.includes('rusak')),
+                    statusText: statusVal,
+                    year: yearIdx !== -1 ? row[yearIdx].replace(/"/g, '').trim() : '-',
+                    handover: serahTerimaIdx !== -1 ? row[serahTerimaIdx].replace(/"/g, '').trim() : '-'
+                });
+            }
+        }
+    }
+    return data;
+};
+
+// --- DASHBOARD B SUB-COMPONENTS ---
+
+const KpiCard = ({ title, color, current, target, chartRef }) => {
+    const borderColors = { purple: 'border-purple-500', teal: 'border-teal-500', pink: 'border-pink-500' };
+    const textColors = { purple: 'text-purple-700', teal: 'text-teal-700', pink: 'text-pink-700' };
+
+    return (
+        <div className={`bg-white rounded-lg shadow-sm p-5 flex flex-col h-full border-t-4 ${borderColors[color] || 'border-gray-500'}`}>
+            <div className="mb-4">
+                <h3 className="font-semibold text-gray-800 text-lg">{title}</h3>
+                <div className="flex justify-between items-end mt-2 border-b border-gray-100 pb-2">
+                    <div>
+                        <div className="text-[11px] text-gray-500 uppercase tracking-wide font-medium">Capaian 2024</div>
+                        <div className={`text-2xl font-bold ${textColors[color] || 'text-gray-700'}`}>{current || 0}%</div>
+                    </div>
+                    <div className="text-right">
+                        <div className="text-[11px] text-gray-400 uppercase tracking-wide font-medium">Target 2029</div>
+                        <div className="text-sm font-semibold text-gray-600">{target || '-'}%</div>
+                    </div>
+                </div>
+            </div>
+            <div className="relative flex-grow min-h-[250px] w-full">
+                <canvas ref={chartRef}></canvas>
+            </div>
+        </div>
+    );
+};
+
+const AccessInfraCard = ({ title, value, sub, Icon, color }) => {
+    const borderColors = { orange: 'border-orange-500', blue: 'border-blue-500', red: 'border-red-500', gray: 'border-gray-500' };
+    const textColors = { orange: 'text-orange-200', blue: 'text-blue-200', red: 'text-red-200', gray: 'text-gray-200' };
+    
+    // Fallback icon logic within card due to replacement of FontAwesome
+    return (
+        <div className={`bg-white p-3 rounded border-l-4 shadow-sm ${borderColors[color]}`}>
+            <div className="flex justify-between">
+                <div>
+                    <p className="text-xs text-gray-500 font-bold">{title}</p>
+                    <p className="text-2xl font-bold">{value}</p>
+                </div>
+                {Icon && <Icon className={`${textColors[color]} w-8 h-8`} />}
+            </div>
+            <p className="text-xs text-gray-400 mt-1">{sub}</p>
+        </div>
+    );
+};
+
+const TableHead = ({ label, sortKey, handleSort, align = 'left' }) => (
+    <th
+        onClick={() => handleSort(sortKey)}
+        className={`p-3 font-semibold text-gray-600 border-b-2 border-gray-200 cursor-pointer hover:bg-gray-200 text-${align}`}
+    >
+        <div className={`flex items-center gap-2 ${align === 'right' ? 'justify-end' : 'justify-start'}`}>
+            {label} <ArrowUpDown size={14} className="text-gray-400" />
+        </div>
+    </th>
+);
+
+// --- DASHBOARD B COMPONENT ---
+
+const DashboardAccess = () => {
+    const [loading, setLoading] = useState(true);
+    const [data, setData] = useState(null);
+    const [selectedProvince, setSelectedProvince] = useState('');
+    const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
+
+    const chartRefs = {
+        layak: useRef(null),
+        aman: useRef(null),
+        babs: useRef(null),
+        comp: useRef(null),
+        geo: useRef(null)
+    };
+
+    const canvasRefs = {
+        layak: useRef(null),
+        aman: useRef(null),
+        babs: useRef(null),
+        comp: useRef(null),
+        geo: useRef(null)
+    };
+
+    useEffect(() => {
+        const fetchData = async () => {
+            try {
+                const urls = [
+                    `https://docs.google.com/spreadsheets/d/${ACCESS_CONFIG.spreadsheetId}/gviz/tq?tqx=out:csv&gid=${ACCESS_CONFIG.tabs.provinsi}`,
+                    `https://docs.google.com/spreadsheets/d/${ACCESS_CONFIG.spreadsheetId}/gviz/tq?tqx=out:csv&gid=${ACCESS_CONFIG.tabs.kabkot}`,
+                    `https://docs.google.com/spreadsheets/d/${ACCESS_CONFIG.spreadsheetId}/gviz/tq?tqx=out:csv&gid=${ACCESS_CONFIG.tabs.iplt}`,
+                    `https://docs.google.com/spreadsheets/d/${ACCESS_CONFIG.spreadsheetId}/gviz/tq?tqx=out:csv&gid=${ACCESS_CONFIG.tabs.ipal}`
+                ];
+
+                const responses = await Promise.all(urls.map(url => fetch(url)));
+                responses.forEach(r => { if (!r.ok) throw new Error(r.url); });
+
+                const [pText, kText, ipltText, ipalText] = await Promise.all(responses.map(r => r.text()));
+
+                const provData = parseAccessSheetData(pText, 'prov');
+                const kabDataRaw = parseAccessSheetData(kText, 'kabkot');
+                const ipltDataRaw = parseAccessSheetData(ipltText, 'infra');
+                const ipalDataRaw = parseAccessSheetData(ipalText, 'infra');
+
+                const groupByProv = (arr) => {
+                    const g = {};
+                    arr.forEach(i => {
+                        if (!g[i.province]) g[i.province] = [];
+                        g[i.province].push(i);
+                    });
+                    return g;
+                };
+
+                const processedData = {
+                    provinces: provData,
+                    kabkota: groupByProv(kabDataRaw),
+                    iplt: groupByProv(ipltDataRaw),
+                    ipal: groupByProv(ipalDataRaw)
+                };
+
+                setData(processedData);
+
+                const defProv = processedData.provinces.find(p => p.province === 'Maluku Utara')
+                    ? 'Maluku Utara'
+                    : processedData.provinces[0]?.province;
+
+                setSelectedProvince(defProv);
+                setLoading(false);
+
+            } catch (err) {
+                console.error("Fetch error:", err);
+                setLoading(false);
+            }
+        };
+
+        fetchData();
+    }, []);
+
+    useEffect(() => {
+        if (!data || !selectedProvince) return;
+
+        const prov = data.provinces.find(p => p.province === selectedProvince);
+        if (!prov) return;
+
+        const kabs = data.kabkota[selectedProvince] || [];
+
+        const commonChartOptions = {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+                y: { beginAtZero: true, grid: { borderDash: [2, 4] } },
+                x: { grid: { display: false } }
+            }
+        };
+
+        // --- Chart 1: Layak ---
+        if (chartRefs.layak.current) chartRefs.layak.current.destroy();
+        if (canvasRefs.layak.current) {
+            chartRefs.layak.current = new Chart(canvasRefs.layak.current, {
+                type: 'bar',
+                data: {
+                    labels: prov.history.map(h => h.year),
+                    datasets: [{
+                        label: 'Layak (Termasuk Aman)',
+                        data: prov.history.map(h => h.layak),
+                        backgroundColor: '#8b5cf6',
+                        borderRadius: 4
+                    }]
+                },
+                options: commonChartOptions
+            });
+        }
+
+        // --- Chart 2: Aman ---
+        if (chartRefs.aman.current) chartRefs.aman.current.destroy();
+        if (canvasRefs.aman.current) {
+            const l = [...prov.history.map(h => h.year), 'Target 2026', 'Target 2029'];
+            const v = [...prov.history.map(h => h.aman), prov.targets.aman_2026, prov.targets.aman_2029];
+            chartRefs.aman.current = new Chart(canvasRefs.aman.current, {
+                type: 'bar',
+                data: {
+                    labels: l,
+                    datasets: [{
+                        data: v,
+                        backgroundColor: v.map((_, i) => i < 3 ? '#14b8a6' : 'transparent'),
+                        borderColor: '#14b8a6',
+                        borderWidth: 2,
+                        borderSkipped: false,
+                        borderRadius: 4,
+                        borderDash: (ctx) => ctx.dataIndex >= 3 ? [5, 5] : []
+                    }]
+                },
+                options: commonChartOptions
+            });
+        }
+
+        // --- Chart 3: BABS ---
+        if (chartRefs.babs.current) chartRefs.babs.current.destroy();
+        if (canvasRefs.babs.current) {
+            const historyCount = prov.history.length;
+            const l = [...prov.history.map(h => h.year), 'Target 2026', 'Target 2029'];
+            const v = [...prov.history.map(h => h.babs), prov.targets.babs_2026, prov.targets.babs_2029];
+            chartRefs.babs.current = new Chart(canvasRefs.babs.current, {
+                type: 'line',
+                data: {
+                    labels: l,
+                    datasets: [{
+                        label: 'BABS',
+                        data: v,
+                        borderColor: '#ec4899',
+                        backgroundColor: '#ec4899',
+                        tension: 0.1,
+                        segment: {
+                            borderDash: c => c.p0DataIndex >= (historyCount - 1) ? [6, 6] : undefined
+                        }
+                    }]
+                },
+                options: commonChartOptions
+            });
+        }
+
+        // --- Chart 4: Composition ---
+        if (chartRefs.comp.current) chartRefs.comp.current.destroy();
+        if (canvasRefs.comp.current) {
+            const c = prov.history.find(h => h.year === 2024) || {};
+            const gap = Math.max(0, 100 - (c.layak || 0) - (c.babs || 0));
+            chartRefs.comp.current = new Chart(canvasRefs.comp.current, {
+                type: 'bar',
+                data: {
+                    labels: ['2024'],
+                    datasets: [
+                        { label: 'Aman', data: [c.aman], backgroundColor: '#0d9488' },
+                        { label: 'Layak (Non-Aman)', data: [Math.max(0, (c.layak || 0) - (c.aman || 0))], backgroundColor: '#6366f1' },
+                        { label: 'Dasar/Belum', data: [gap], backgroundColor: '#cbd5e1' },
+                        { label: 'BABS', data: [c.babs], backgroundColor: '#f43f5e' }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: { x: { stacked: true, display: false }, y: { stacked: true, display: false } },
+                    plugins: { legend: { display: false } }
+                }
+            });
+        }
+
+        // --- Chart 5: Geo (KabKota) ---
+        if (chartRefs.geo.current) chartRefs.geo.current.destroy();
+        if (canvasRefs.geo.current) {
+            const s = [...kabs].sort((a, b) => b.layak - a.layak);
+            chartRefs.geo.current = new Chart(canvasRefs.geo.current, {
+                type: 'bar',
+                data: {
+                    labels: s.map(i => i.name),
+                    datasets: [
+                        { label: 'Akses Aman', data: s.map(i => i.aman), backgroundColor: '#0d9488', barPercentage: 0.7, stack: 'main' },
+                        { label: 'Akses Layak (Non-Aman)', data: s.map(i => Math.max(0, i.layak - i.aman)), backgroundColor: '#8b5cf6', barPercentage: 0.7, stack: 'main' },
+                        { label: 'BABS', data: s.map(i => i.babs), backgroundColor: '#ec4899', barPercentage: 0.7, stack: 'main' }
+                    ]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    scales: {
+                        x: { stacked: true, max: 120, title: { display: true, text: 'Persentase (%)' } },
+                        y: { stacked: true, grid: { display: false } }
+                    },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                footer: (tooltipItems) => {
+                                    let aman = 0; let layakNon = 0;
+                                    tooltipItems.forEach(t => {
+                                        if (t.dataset.label === 'Akses Aman') aman = t.raw;
+                                        if (t.dataset.label === 'Akses Layak (Non-Aman)') layakNon = t.raw;
+                                    });
+                                    return 'Total Akses Layak: ' + (aman + layakNon).toFixed(2) + '%';
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+    }, [data, selectedProvince]);
+
+    const handleSort = (key) => {
+        let direction = 'asc';
+        if (sortConfig.key === key && sortConfig.direction === 'asc') {
+            direction = 'desc';
+        }
+        setSortConfig({ key, direction });
+    };
+
+    if (loading) {
+        return (
+            <div className="flex flex-col justify-center items-center h-96">
+                <div className="w-10 h-10 border-4 border-gray-200 border-t-blue-500 rounded-full animate-spin mb-4"></div>
+                <div className="text-lg font-semibold text-gray-700">Memuat Data Dashboard...</div>
+            </div>
+        );
+    }
+
+    if (!data || !selectedProvince) return <div className="p-8 text-center text-slate-500">Data tidak tersedia. Silakan refresh halaman.</div>;
+
+    const currentProv = data.provinces.find(p => p.province === selectedProvince);
+    const currentHistory = currentProv?.history.find(h => h.year === 2024) || {};
+    const currentKabs = data.kabkota[selectedProvince] || [];
+    const currentIplts = data.iplt[selectedProvince] || [];
+    const currentIpals = data.ipal[selectedProvince] || [];
+
+    const sortedKabs = [...currentKabs].sort((a, b) => {
+        if (!sortConfig.key) return 0;
+        const valA = a[sortConfig.key];
+        const valB = b[sortConfig.key];
+        if (valA < valB) return sortConfig.direction === 'asc' ? -1 : 1;
+        if (valA > valB) return sortConfig.direction === 'asc' ? 1 : -1;
+        return 0;
+    });
+
+    const iTotal = currentIplts.length;
+    const iGood = currentIplts.filter(i => i.isFunctional).length;
+    const iBad = iTotal - iGood;
+    const aTotal = currentIpals.length;
+    const aGood = currentIpals.filter(i => i.isFunctional).length;
+    const aBad = aTotal - aGood;
+
+    const kabsWithIPLT = new Set(currentIplts.map(i => i.name.toLowerCase().trim()));
+    const kabsNoIPLT = currentKabs.filter(k => !kabsWithIPLT.has(k.name.toLowerCase().trim())).map(k => k.name);
+
+    const brokenInfra = [
+        ...currentIplts.filter(i => !i.isFunctional).map(i => ({ ...i, type: 'IPLT' })),
+        ...currentIpals.filter(i => !i.isFunctional).map(i => ({ ...i, type: 'IPAL' }))
+    ];
+
+    return (
+        <div className="space-y-6 animate-in fade-in duration-500">
+            {/* Header */}
+            <div className="bg-white p-6 rounded-xl shadow-sm border-l-4 border-indigo-600 flex flex-col md:flex-row justify-between items-start md:items-center">
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                        <BarChart3 className="text-indigo-600"/>
+                        Dashboard Kinerja Sanitasi Daerah
+                    </h1>
+                    <p className="text-sm text-gray-500 mt-1">Monitoring Akses Layak, Aman, BABS, dan Infrastruktur</p>
+                </div>
+                <div className="flex items-center gap-4 mt-4 md:mt-0">
+                    <div className="text-right hidden md:block">
+                        <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Tahun Data</p>
+                        <p className="text-lg font-bold text-blue-800">2024</p>
+                    </div>
+                    <select
+                        value={selectedProvince}
+                        onChange={(e) => setSelectedProvince(e.target.value)}
+                        className="block w-64 pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm rounded-md border bg-gray-50"
+                    >
+                        {data.provinces.map(p => (
+                            <option key={p.province} value={p.province}>{p.province}</option>
+                        ))}
+                    </select>
+                </div>
+            </div>
+
+            {/* KPIs */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <KpiCard title="Akses Layak (Termasuk Aman)" color="purple" current={currentHistory.layak} target="100" chartRef={canvasRefs.layak} />
+                <KpiCard title="Akses Aman (Akselerasi)" color="teal" current={currentHistory.aman} target={currentProv?.targets.aman_2029} chartRef={canvasRefs.aman} />
+                <KpiCard title="BAB Terbuka (Pengurangan)" color="pink" current={currentHistory.babs} target={currentProv?.targets.babs_2029} chartRef={canvasRefs.babs} />
+            </div>
+
+            {/* Ladder */}
+            <div className="bg-white rounded-lg shadow-sm p-5 border-t-4 border-blue-500">
+                <h3 className="font-semibold text-gray-800 text-lg mb-4">Ladder Sanitasi</h3>
+                <div className="h-32 w-full relative">
+                    <canvas ref={canvasRefs.comp}></canvas>
+                </div>
+                <div className="flex justify-between text-xs text-gray-500 mt-2 px-2">
+                    <span>*Kalkulasi: Layak (excl. Aman) = Layak - Aman. Sisa = Akses Dasar/Belum Layak.</span>
+                </div>
+            </div>
+
+            {/* Infrastructure */}
+            <div className="bg-white rounded-lg shadow-sm p-5 border-t-4 border-gray-600">
+                <div className="border-b border-gray-100 pb-2 mb-4">
+                    <h3 className="font-semibold text-gray-800 text-lg flex items-center gap-2">
+                        <Factory className="text-gray-500" />
+                        Data Infrastruktur IPAL & IPLT
+                    </h3>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-4">
+                    <AccessInfraCard title="Total IPLT" value={iTotal} sub={`Berfungsi: ${iGood} | Rusak: ${iBad}`} Icon={Building2} color="orange" />
+                    <AccessInfraCard title="Total IPAL" value={aTotal} sub={`Berfungsi: ${aGood} | Rusak: ${aBad}`} Icon={Droplets} color="blue" />
+                    <AccessInfraCard title="Kab. Belum Ada IPLT" value={kabsNoIPLT.length} sub={`${currentKabs.length ? ((kabsNoIPLT.length / currentKabs.length) * 100).toFixed(0) : 0}% dari Total Kab/Kota`} Icon={XCircle} color="red" />
+                    <AccessInfraCard title="Total Unit Rusak" value={iBad + aBad} sub="IPLT + IPAL (Perlu Perbaikan)" Icon={Wrench} color="gray" />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="bg-red-50 border border-red-100 rounded-md p-3">
+                        <div className="flex items-start">
+                            <AlertCircle className="text-red-500 mt-1 mr-2 w-5 h-5 flex-shrink-0" />
+                            <div className="w-full">
+                                <h4 className="text-sm font-bold text-red-700 mb-1">Kab/Kota Belum Memiliki IPLT:</h4>
+                                <div className="text-xs text-gray-700 leading-relaxed flex flex-wrap gap-1 max-h-40 overflow-y-auto">
+                                    {kabsNoIPLT.length > 0 ? kabsNoIPLT.map(n => (
+                                        <span key={n} className="bg-red-100 text-red-700 px-2 py-1 rounded border border-red-200">{n}</span>
+                                    )) : <span className="text-green-600 italic">Semua Kabupaten/Kota sudah memiliki IPLT.</span>}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="bg-orange-50 border border-orange-100 rounded-md p-3">
+                        <div className="flex items-start">
+                            <Wrench className="text-orange-500 mt-1 mr-2 w-5 h-5 flex-shrink-0" />
+                            <div className="w-full">
+                                <h4 className="text-sm font-bold text-orange-700 mb-1">Daftar Unit Tidak Berfungsi (Rusak):</h4>
+                                <div className="text-xs text-gray-700 leading-relaxed max-h-40 overflow-y-auto space-y-2">
+                                    {brokenInfra.length > 0 ? brokenInfra.map((item, idx) => (
+                                        <div key={idx} className="bg-white p-2 rounded border border-orange-200 shadow-sm">
+                                            <div className="flex justify-between items-start mb-1">
+                                                <div>
+                                                    <span className="font-bold text-gray-700 text-sm block">{item.name}</span>
+                                                    <span className="text-xs text-blue-600 font-medium">{item.infraName}</span>
+                                                </div>
+                                                <span className="text-[10px] bg-orange-100 text-orange-800 px-2 py-1 rounded-full font-bold uppercase tracking-wider">{item.type}</span>
+                                            </div>
+                                            <div className="flex gap-3 text-[10px] text-gray-500 border-t border-orange-100 pt-1 mt-1">
+                                                <span>Tahun: <b>{item.year}</b></span>
+                                                <span>Serah Terima: <b>{item.handover}</b></span>
+                                            </div>
+                                        </div>
+                                    )) : <span className="text-green-600 italic">Tidak ada laporan unit rusak.</span>}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {/* Geo Chart */}
+            <div className="bg-white rounded-lg shadow-sm p-5 border-t-4 border-indigo-600">
+                <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-4">
+                    <h3 className="font-semibold text-gray-800 text-lg">Grafik Sebaran Capaian Kabupaten/Kota 2024</h3>
+                    <div className="flex gap-4 text-xs mt-2 md:mt-0">
+                        <span className="flex items-center gap-1"><div className="w-3 h-3 bg-[#0d9488] rounded-sm"></div> Akses Aman</span>
+                        <span className="flex items-center gap-1"><div className="w-3 h-3 bg-[#8b5cf6] rounded-sm"></div> Akses Layak</span>
+                        <span className="flex items-center gap-1"><div className="w-3 h-3 bg-pink-500 rounded-sm"></div> BABS</span>
+                    </div>
+                </div>
+                <div style={{ minHeight: '600px' }}>
+                    <canvas ref={canvasRefs.geo}></canvas>
+                </div>
+            </div>
+
+            {/* Table */}
+            <div className="bg-white rounded-lg shadow-sm p-5 border-t-4 border-gray-800">
+                <h3 className="font-semibold text-gray-800 text-lg mb-4">Data Tabular Kabupaten/Kota</h3>
+                <div className="overflow-x-auto max-h-[500px]">
+                    <table className="w-full text-sm border-collapse">
+                        <thead className="bg-gray-100 sticky top-0 z-10">
+                            <tr>
+                                <TableHead label="Kabupaten/Kota" sortKey="name" handleSort={handleSort} />
+                                <TableHead label="Akses Aman (%)" sortKey="aman" handleSort={handleSort} align="right" />
+                                <TableHead label="Akses Layak (%)" sortKey="layak" handleSort={handleSort} align="right" />
+                                <TableHead label="BABS Terbuka (%)" sortKey="babs" handleSort={handleSort} align="right" />
+                            </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100">
+                            {sortedKabs.map((k, i) => (
+                                <tr key={i} className="hover:bg-gray-50">
+                                    <td className="p-3 font-medium text-gray-800">{k.name}</td>
+                                    <td className="p-3 text-right font-mono text-teal-600">{k.aman.toFixed(2)}%</td>
+                                    <td className="p-3 text-right font-mono text-purple-600 font-bold">{k.layak.toFixed(2)}%</td>
+                                    <td className={`p-3 text-right font-mono ${k.babs > 5 ? 'text-red-600 font-bold' : 'text-gray-600'}`}>{k.babs.toFixed(2)}%</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+
+/**
+ * ==============================================================================
+ * MAIN APP SHELL
+ * Controls navigation and mounting of dashboards
+ * ==============================================================================
+ */
+
+export default function App() {
+    const [activeDashboard, setActiveDashboard] = useState('access'); // 'infrastructure' or 'access'
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+    return (
+        <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
+            {/* Top Navigation Bar */}
+            <nav className="bg-white border-b border-slate-200 sticky top-0 z-50">
+                <div className="container mx-auto px-4">
+                    <div className="flex justify-between items-center h-16">
+                        {/* Logo / Brand */}
+                        <div className="flex items-center gap-3">
+                            <div className="w-10 h-10 bg-blue-900 rounded-lg flex items-center justify-center text-white">
+                                <Activity size={24} />
+                            </div>
+                            <div className="leading-tight">
+                                <h1 className="font-bold text-lg text-slate-900 tracking-tight">Sistem Informasi Sanitasi</h1>
+                                <p className="text-xs text-slate-500 font-medium tracking-wide">TERINTEGRASI</p>
+                            </div>
+                        </div>
+
+                        {/* Desktop Menu */}
+                        <div className="hidden md:flex bg-slate-100 p-1 rounded-lg">
+                            <button
+                                onClick={() => setActiveDashboard('access')}
+                                className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeDashboard === 'access' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                <BarChart3 size={16} />
+                                Kinerja Daerah & Akses
+                            </button>
+                            <button
+                                onClick={() => setActiveDashboard('infrastructure')}
+                                className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeDashboard === 'infrastructure' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
+                            >
+                                <Factory size={16} />
+                                Infrastruktur Nasional
+                            </button>
+                        </div>
+
+                        {/* Mobile Menu Button */}
+                        <div className="md:hidden">
+                            <button 
+                                onClick={() => setIsMenuOpen(!isMenuOpen)}
+                                className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg"
+                            >
+                                <Menu size={24} />
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* Mobile Dropdown */}
+                {isMenuOpen && (
+                    <div className="md:hidden border-t border-slate-200 bg-white px-4 py-2 space-y-2 shadow-lg">
+                         <button
+                            onClick={() => { setActiveDashboard('access'); setIsMenuOpen(false); }}
+                            className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 ${activeDashboard === 'access' ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600'}`}
+                        >
+                            <BarChart3 size={20} />
+                            Kinerja Daerah (Akses)
+                        </button>
+                        <button
+                            onClick={() => { setActiveDashboard('infrastructure'); setIsMenuOpen(false); }}
+                            className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 ${activeDashboard === 'infrastructure' ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600'}`}
+                        >
+                            <Factory size={20} />
+                            Infrastruktur Nasional
+                        </button>
+                    </div>
+                )}
+            </nav>
+
+            {/* Main Content Area */}
+            <main className="container mx-auto px-4 py-8">
+                {activeDashboard === 'access' ? <DashboardAccess /> : <DashboardInfrastructure />}
+            </main>
         </div>
     );
 }
