@@ -15,7 +15,8 @@ import {
   Wrench, 
   ArrowUpDown, 
   Menu,
-  BarChart3
+  BarChart3,
+  ChevronRight
 } from 'lucide-react';
 import { Chart, registerables } from 'chart.js';
 
@@ -26,6 +27,7 @@ Chart.register(...registerables);
  * ==============================================================================
  * MODULE: DASHBOARD A (INFRASTRUCTURE - ORIGINAL App.jsx)
  * Focus: IPAL & IPLT Monitoring, Maps, Filtering
+ * Note: Logic preserved as requested.
  * ==============================================================================
  */
 
@@ -1192,6 +1194,7 @@ const DashboardInfrastructure = () => {
  * ==============================================================================
  * MODULE: DASHBOARD B (ACCESS - ORIGINAL Akses dashboard.jsx)
  * Focus: Access KPIs (Layak, Aman, BABS), Charts, Regional Comparison
+ * Note: Logic preserved as requested.
  * ==============================================================================
  */
 
@@ -1671,8 +1674,8 @@ const DashboardAccess = () => {
             {/* KPIs */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <KpiCard title="Akses Layak (Termasuk Aman)" color="purple" current={currentHistory.layak} target="100" chartRef={canvasRefs.layak} />
-                <KpiCard title="Akses Aman (Akselerasi)" color="teal" current={currentHistory.aman} target={currentProv?.targets.aman_2029} chartRef={canvasRefs.aman} />
-                <KpiCard title="BAB Terbuka (Pengurangan)" color="pink" current={currentHistory.babs} target={currentProv?.targets.babs_2029} chartRef={canvasRefs.babs} />
+                <KpiCard title="Akses Aman" color="teal" current={currentHistory.aman} target={currentProv?.targets.aman_2029} chartRef={canvasRefs.aman} />
+                <KpiCard title="BABS Terbuka" color="pink" current={currentHistory.babs} target={currentProv?.targets.babs_2029} chartRef={canvasRefs.babs} />
             </div>
 
             {/* Ladder */}
@@ -1790,89 +1793,212 @@ const DashboardAccess = () => {
     );
 };
 
+/**
+ * ==============================================================================
+ * MODULE: LANDING PAGE & NAVIGATION
+ * ==============================================================================
+ */
+
+const LandingPage = ({ onSelectDashboard }) => {
+    return (
+        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-6 animate-in fade-in duration-700">
+            <div className="max-w-4xl w-full space-y-12">
+                {/* Hero Section */}
+                <div className="text-center space-y-8">
+                    <div className="inline-flex items-center justify-center w-16 h-16 bg-blue-900 rounded-2xl mb-4 shadow-lg">
+                        <Activity className="text-white w-8 h-8" />
+                    </div>
+                    
+                    <h1 className="text-4xl md:text-5xl font-bold text-slate-900 tracking-tight">
+                        Sistem Informasi Sanitasi
+                    </h1>
+                    
+                    <blockquote className="text-xl md:text-2xl font-serif text-slate-600 italic leading-relaxed max-w-2xl mx-auto border-t border-b border-slate-200 py-6">
+                        “Sanitasi bukan sekadar infrastruktur — tetapi fondasi kesehatan, martabat, dan produktivitas wilayah.”
+                    </blockquote>
+
+                    <p className="text-sm md:text-base text-slate-500 font-medium uppercase tracking-widest">
+                        Pilih Dashboard untuk Memulai
+                    </p>
+                </div>
+
+                {/* Selection Cards */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8 max-w-3xl mx-auto">
+                    <button 
+                        onClick={() => onSelectDashboard('kinerja')}
+                        className="group relative bg-white p-8 rounded-2xl shadow-sm border border-slate-200 hover:shadow-xl hover:border-blue-500 hover:-translate-y-1 transition-all duration-300 text-left"
+                    >
+                        <div className="absolute top-0 right-0 p-6 opacity-10 group-hover:opacity-20 transition-opacity">
+                            <BarChart3 size={100} className="text-blue-900" />
+                        </div>
+                        <div className="relative z-10 space-y-4">
+                            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center group-hover:bg-blue-600 transition-colors">
+                                <BarChart3 className="text-blue-700 group-hover:text-white transition-colors" size={24} />
+                            </div>
+                            <h3 className="text-xl font-bold text-slate-800 group-hover:text-blue-700 transition-colors">
+                                Kinerja Daerah dan Akses
+                            </h3>
+                            <p className="text-slate-500 text-sm leading-relaxed">
+                                Monitoring capaian akses sanitasi layak, aman, dan angka BABS di seluruh Provinsi dan Kabupaten/Kota.
+                            </p>
+                            <div className="flex items-center text-blue-600 font-semibold text-sm mt-4 group-hover:translate-x-2 transition-transform">
+                                Buka Dashboard <ChevronRight size={16} className="ml-1" />
+                            </div>
+                        </div>
+                    </button>
+
+                    <button 
+                        onClick={() => onSelectDashboard('infrastruktur')}
+                        className="group relative bg-white p-8 rounded-2xl shadow-sm border border-slate-200 hover:shadow-xl hover:border-indigo-500 hover:-translate-y-1 transition-all duration-300 text-left"
+                    >
+                        <div className="absolute top-0 right-0 p-6 opacity-10 group-hover:opacity-20 transition-opacity">
+                            <Factory size={100} className="text-indigo-900" />
+                        </div>
+                        <div className="relative z-10 space-y-4">
+                            <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center group-hover:bg-indigo-600 transition-colors">
+                                <Factory className="text-indigo-700 group-hover:text-white transition-colors" size={24} />
+                            </div>
+                            <h3 className="text-xl font-bold text-slate-800 group-hover:text-indigo-700 transition-colors">
+                                Data Infrastruktur
+                            </h3>
+                            <p className="text-slate-500 text-sm leading-relaxed">
+                                Peta persebaran dan status operasional fasilitas IPAL (Air Limbah) dan IPLT (Lumpur Tinja) Nasional.
+                            </p>
+                            <div className="flex items-center text-indigo-600 font-semibold text-sm mt-4 group-hover:translate-x-2 transition-transform">
+                                Buka Dashboard <ChevronRight size={16} className="ml-1" />
+                            </div>
+                        </div>
+                    </button>
+                </div>
+
+                <div className="text-center pt-8">
+                    <p className="text-xs text-slate-400">
+                        &copy; 2024 Sistem Informasi Sanitasi Terintegrasi
+                    </p>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+const Topbar = ({ activeDashboard, onSwitchDashboard }) => {
+    const [isMenuOpen, setIsMenuOpen] = useState(false);
+
+    const handleSwitch = (dashboard) => {
+        onSwitchDashboard(dashboard);
+        setIsMenuOpen(false);
+    };
+
+    return (
+        <nav className="bg-white border-b border-slate-200 sticky top-0 z-50">
+            <div className="container mx-auto px-4">
+                <div className="flex justify-between items-center h-16">
+                    {/* Logo / Brand */}
+                    <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 bg-blue-900 rounded-lg flex items-center justify-center text-white shadow-sm">
+                            <Activity size={20} />
+                        </div>
+                        <div className="leading-tight">
+                            <h1 className="font-bold text-base md:text-lg text-slate-900 tracking-tight">Sistem Informasi Sanitasi</h1>
+                        </div>
+                    </div>
+
+                    {/* Desktop Menu */}
+                    <div className="hidden md:flex bg-slate-100 p-1 rounded-lg">
+                        <button
+                            onClick={() => handleSwitch('kinerja')}
+                            className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeDashboard === 'kinerja' ? 'bg-white text-blue-700 shadow-sm ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}
+                        >
+                            <BarChart3 size={16} />
+                            Kinerja Daerah dan Akses
+                        </button>
+                        <button
+                            onClick={() => handleSwitch('infrastruktur')}
+                            className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeDashboard === 'infrastruktur' ? 'bg-white text-indigo-700 shadow-sm ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-700 hover:bg-slate-200/50'}`}
+                        >
+                            <Factory size={16} />
+                            Data Infrastruktur
+                        </button>
+                    </div>
+
+                    {/* Mobile Menu Button */}
+                    <div className="md:hidden">
+                        <button 
+                            onClick={() => setIsMenuOpen(!isMenuOpen)}
+                            className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg transition-colors"
+                        >
+                            <Menu size={24} />
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            {/* Mobile Dropdown */}
+            {isMenuOpen && (
+                <div className="md:hidden border-t border-slate-200 bg-white px-4 py-2 space-y-2 shadow-xl absolute w-full left-0 animate-in slide-in-from-top-2 duration-200">
+                        <button
+                        onClick={() => handleSwitch('kinerja')}
+                        className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-colors ${activeDashboard === 'kinerja' ? 'bg-blue-50 text-blue-700 font-bold border border-blue-100' : 'text-slate-600 hover:bg-slate-50'}`}
+                    >
+                        <BarChart3 size={20} />
+                        Kinerja Daerah dan Akses
+                    </button>
+                    <button
+                        onClick={() => handleSwitch('infrastruktur')}
+                        className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 transition-colors ${activeDashboard === 'infrastruktur' ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-100' : 'text-slate-600 hover:bg-slate-50'}`}
+                    >
+                        <Factory size={20} />
+                        Data Infrastruktur
+                    </button>
+                </div>
+            )}
+        </nav>
+    );
+};
 
 /**
  * ==============================================================================
  * MAIN APP SHELL
- * Controls navigation and mounting of dashboards
+ * Controls navigation state between Landing and Dashboard modes
  * ==============================================================================
  */
 
 export default function App() {
-    const [activeDashboard, setActiveDashboard] = useState('access'); // 'infrastructure' or 'access'
-    const [isMenuOpen, setIsMenuOpen] = useState(false);
+    // State: appMode ('landing' | 'dashboard')
+    // State: activeDashboard ('kinerja' | 'infrastruktur')
+    const [appMode, setAppMode] = useState('landing');
+    const [activeDashboard, setActiveDashboard] = useState('kinerja'); // Default, though irrelevant in landing mode
+
+    const handleDashboardSelect = (dashboardName) => {
+        setActiveDashboard(dashboardName);
+        setAppMode('dashboard');
+        // Scroll to top when switching modes
+        window.scrollTo(0, 0);
+    };
+
+    const handleSwitchDashboard = (dashboardName) => {
+        setActiveDashboard(dashboardName);
+        window.scrollTo(0, 0);
+    };
+
+    // Render Logic
+    if (appMode === 'landing') {
+        return <LandingPage onSelectDashboard={handleDashboardSelect} />;
+    }
 
     return (
         <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
-            {/* Top Navigation Bar */}
-            <nav className="bg-white border-b border-slate-200 sticky top-0 z-50">
-                <div className="container mx-auto px-4">
-                    <div className="flex justify-between items-center h-16">
-                        {/* Logo / Brand */}
-                        <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-blue-900 rounded-lg flex items-center justify-center text-white">
-                                <Activity size={24} />
-                            </div>
-                            <div className="leading-tight">
-                                <h1 className="font-bold text-lg text-slate-900 tracking-tight">Sistem Informasi Sanitasi</h1>
-                                <p className="text-xs text-slate-500 font-medium tracking-wide">TERINTEGRASI</p>
-                            </div>
-                        </div>
-
-                        {/* Desktop Menu */}
-                        <div className="hidden md:flex bg-slate-100 p-1 rounded-lg">
-                            <button
-                                onClick={() => setActiveDashboard('access')}
-                                className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeDashboard === 'access' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                            >
-                                <BarChart3 size={16} />
-                                Kinerja Daerah & Akses
-                            </button>
-                            <button
-                                onClick={() => setActiveDashboard('infrastructure')}
-                                className={`px-4 py-2 text-sm font-medium rounded-md transition-all flex items-center gap-2 ${activeDashboard === 'infrastructure' ? 'bg-white text-blue-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}
-                            >
-                                <Factory size={16} />
-                                Infrastruktur Nasional
-                            </button>
-                        </div>
-
-                        {/* Mobile Menu Button */}
-                        <div className="md:hidden">
-                            <button 
-                                onClick={() => setIsMenuOpen(!isMenuOpen)}
-                                className="p-2 text-slate-600 hover:bg-slate-100 rounded-lg"
-                            >
-                                <Menu size={24} />
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                {/* Mobile Dropdown */}
-                {isMenuOpen && (
-                    <div className="md:hidden border-t border-slate-200 bg-white px-4 py-2 space-y-2 shadow-lg">
-                         <button
-                            onClick={() => { setActiveDashboard('access'); setIsMenuOpen(false); }}
-                            className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 ${activeDashboard === 'access' ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600'}`}
-                        >
-                            <BarChart3 size={20} />
-                            Kinerja Daerah (Akses)
-                        </button>
-                        <button
-                            onClick={() => { setActiveDashboard('infrastructure'); setIsMenuOpen(false); }}
-                            className={`w-full text-left px-4 py-3 rounded-lg flex items-center gap-3 ${activeDashboard === 'infrastructure' ? 'bg-blue-50 text-blue-700 font-bold' : 'text-slate-600'}`}
-                        >
-                            <Factory size={20} />
-                            Infrastruktur Nasional
-                        </button>
-                    </div>
-                )}
-            </nav>
-
-            {/* Main Content Area */}
+            <Topbar 
+                activeDashboard={activeDashboard} 
+                onSwitchDashboard={handleSwitchDashboard} 
+            />
+            
             <main className="container mx-auto px-4 py-8">
-                {activeDashboard === 'access' ? <DashboardAccess /> : <DashboardInfrastructure />}
+                {activeDashboard === 'kinerja' ? (
+                    <DashboardAccess />
+                ) : (
+                    <DashboardInfrastructure />
+                )}
             </main>
         </div>
     );
